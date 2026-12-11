@@ -33,7 +33,7 @@ CORS_ORIGINS = [
 # Initialize application
 app = FastAPI(title="Fake News Detector API")
 
-# CORS middleware configuration
+# CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -56,7 +56,7 @@ try:
     print("Model loaded successfully.")
 except Exception as e:
     model = None
-    print(f"Warning: Could not load model from {MODEL_PATH}: {e}")
+    print(f"Warning: Could not load model: {e}")
 
 # --------------------------------------------------
 # MongoDB Connection
@@ -80,6 +80,7 @@ async def root():
 
 @app.post("/api/analyze")
 async def analyze_news(payload: NewsRequest):
+
     if model is None:
         raise HTTPException(
             status_code=500,
@@ -105,6 +106,7 @@ async def analyze_news(payload: NewsRequest):
             # Index 1 = REAL probability (Truth Score)
             prob_real = float(probabilities[1])
             truth_score = round(prob_real * 100, 2)
+
         else:
             confidence = 1.0
             truth_score = 100.0 if prediction == 1 else 0.0
@@ -122,10 +124,18 @@ async def analyze_news(payload: NewsRequest):
             )
         }
 
-        # Insert record into MongoDB
-        await db.history.insert_one(result.copy())
+        # MongoDB history saving (optional)
+        try:
+            await db.history.insert_one(result.copy())
+            print("Analysis history saved successfully.")
+
+        except Exception as db_error:
+            print(f"MongoDB unavailable. History not saved: {db_error}")
 
         return result
+
+    except HTTPException:
+        raise
 
     except Exception as e:
         raise HTTPException(
