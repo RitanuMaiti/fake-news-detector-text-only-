@@ -1,3 +1,4 @@
+
 import os
 import uuid
 import joblib
@@ -13,7 +14,21 @@ load_dotenv()
 
 MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27017")
 DB_NAME = os.getenv("DB_NAME", "fake_news_detector")
-CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+
+# CORS configuration
+DEFAULT_CORS_ORIGINS = [
+    "http://localhost:3000",
+    "https://fake-news-detector-text012.netlify.app"
+]
+
+CORS_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        ",".join(DEFAULT_CORS_ORIGINS)
+    ).split(",")
+    if origin.strip()
+]
 
 # Initialize application
 app = FastAPI(title="Fake News Detector API")
@@ -62,6 +77,7 @@ class NewsRequest(BaseModel):
 async def root():
     return {"message": "Fake News Detector API"}
 
+
 @app.post("/api/analyze")
 async def analyze_news(payload: NewsRequest):
     if model is None:
@@ -71,6 +87,7 @@ async def analyze_news(payload: NewsRequest):
         )
 
     clean_text = payload.text.strip()
+
     if not clean_text:
         raise HTTPException(
             status_code=400,
@@ -84,7 +101,7 @@ async def analyze_news(payload: NewsRequest):
         if hasattr(model, "predict_proba"):
             probabilities = model.predict_proba([clean_text])[0]
             confidence = float(max(probabilities))
-            
+
             # Index 1 = REAL probability (Truth Score)
             prob_real = float(probabilities[1])
             truth_score = round(prob_real * 100, 2)
